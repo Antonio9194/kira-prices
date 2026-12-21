@@ -109,7 +109,9 @@ def main():
     prices = load("prices.json", {"cards": {}})
     prices["credit"] = "Web Services by Yahoo! JAPAN (https://developer.yahoo.co.jp/sitemap/)"
     checked = load("checked.json", {})
-    queue = sorted(cards, key=lambda cid: checked.get(cid, 0))
+    # Cards never or least lately searched first; among them the newest sets first.
+    queue = sorted(cards, key=lambda cid: cards[cid].get("d", ""), reverse=True)
+    queue.sort(key=lambda cid: checked.get(cid, 0))
     start, done, failures = time.monotonic(), 0, 0
     for cid in queue:
         if time.monotonic() - start > BUDGET:
