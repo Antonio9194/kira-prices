@@ -1,0 +1,28 @@
+name: Update prices
+on:
+  schedule:
+    - cron: "0 3,15 * * *"
+  workflow_dispatch:
+concurrency: prices
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python update.py
+        env:
+          YAHOO_APP_ID: ${{ secrets.YAHOO_APP_ID }}
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name "kira-prices"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add prices.json checked.json
+          git diff --cached --quiet || git commit -qm "Prices $(date -u +%F\ %H:%M)"
+          git pull --rebase -q && git push -q
