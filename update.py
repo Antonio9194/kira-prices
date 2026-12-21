@@ -11,6 +11,7 @@ prices.json: {"updated": ISO time, "credit": ..., "cards": {card id: {grade: [ye
 import json
 import os
 import statistics
+import subprocess
 import sys
 import time
 import urllib.error
@@ -94,6 +95,15 @@ def save(prices, checked):
     (HERE / "checked.json").write_text(json.dumps(checked, separators=(",", ":"), sort_keys=True))
 
 
+def publish():
+    """Commits and pushes what's saved so far, so the app gets prices before the run ends."""
+    subprocess.run(["git", "add", "prices.json", "checked.json"], cwd=HERE, check=False)
+    if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=HERE).returncode != 0:
+        subprocess.run(["git", "commit", "-qm", "Prices (in progress)"], cwd=HERE, check=False)
+        subprocess.run(["git", "pull", "--rebase", "-q"], cwd=HERE, check=False)
+        subprocess.run(["git", "push", "-q"], cwd=HERE, check=False)
+
+
 def main():
     cards = load("cards.json", {})
     prices = load("prices.json", {"cards": {}})
@@ -133,6 +143,8 @@ def main():
         if done % 500 == 0:
             save(prices, checked)
             print(done, "searched,", len(prices["cards"]), "priced", flush=True)
+        if done % 3000 == 0 and os.environ.get("PUBLISH"):
+            publish()
         time.sleep(max(0, GAP - (time.monotonic() - began)))
     prices["cards"] = {cid: q for cid, q in prices["cards"].items() if cid in cards}
     save(prices, checked)

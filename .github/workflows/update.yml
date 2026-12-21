@@ -15,8 +15,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python update.py
+      - name: Search
+        run: |
+          git config user.name "kira-prices"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python update.py
         env:
+          PUBLISH: "1"
           YAHOO_APP_ID: ${{ secrets.YAHOO_APP_ID }}
       - name: Commit
         if: always()
