@@ -1,6 +1,6 @@
 """Japanese card prices from Yahoo! Shopping for Kira (Web Services by Yahoo! JAPAN).
 
-Searches each card in cards.json through the Shopping itemSearch API (V3), one search a second, cards checked longest
+Searches each card in cards.json through the Shopping itemSearch API (V3), one every two seconds, cards checked longest
 ago first, until the time budget runs out. A listing counts when its title has the card's name and number and isn't
 another language, a lot or a damaged copy; PSA 10, PSA 9 and ARS 10 slabs count for their grade, other slabs are left
 out. Each grade's price is the middle of its listings, one per shop and price.
@@ -23,7 +23,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 APP_ID = os.environ["YAHOO_APP_ID"]
 BUDGET = float(os.environ.get("BUDGET_SECONDS", 5.3 * 3600))
-GAP = 1.05
+# Yahoo! lets about 30 searches a minute through. One a second got every 31st refused, a minute's wait and a card skipped.
+GAP = 2.05
 EXCLUDED = ["英語版", "海外版", "中国語", "簡体字", "繁体字", "韓国語", "フランス語", "ドイツ語", "english",
             "レプリカ", "スリーブ", "ディスプレイ", "観賞用", "まとめ", "セット", "連番", "状態難", "傷や汚れ",
             "キズ", "傷あり", "汚れあり", "破れ", "折れ", "ジャンク", "相当", "オリパ"]
@@ -68,6 +69,18 @@ def search(query):
                                      headers={"User-Agent": "kira-prices"})
     with urllib.request.urlopen(request, timeout=30) as response:
         return json.load(response).get("hits", [])
+
+
+def patient_search(query):
+    """A search that waits a minute and tries once more when Yahoo! says there were too many."""
+    try:
+        return search(query)
+    except urllib.error.HTTPError as error:
+        if error.code != 429:
+            raise
+        print(query, "refused, trying again in a minute", file=sys.stderr)
+        time.sleep(60)
+        return search(query)
 
 
 def quotes(hits, card):
@@ -119,7 +132,7 @@ def main():
         card = cards[cid]
         began = time.monotonic()
         try:
-            hits = search(keyword(card))
+            hits = patient_search(keyword(card))
             failures = 0
         except urllib.error.HTTPError as error:
             failures += 1
